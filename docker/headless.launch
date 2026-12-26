@@ -1,0 +1,39 @@
+<launch>
+  <!-- The upstream launch files without RViz, with the config and the output folder as arguments. -->
+  <arg name="config" />
+  <arg name="output_path" />
+  <arg name="node" default="lio_optimization" />
+  <arg name="utbm" default="false" />
+  <arg name="loop" default="false" />
+
+  <rosparam command="load" file="$(arg config)" />
+  <param name="debug_output" type="bool" value="0" />
+  <param name="output_path" type="string" value="$(arg output_path)" />
+  <node pkg="sr_lio" type="$(arg node)" name="lio_optimization" output="screen" required="true" />
+
+  <!-- As in sr_lio/launch/lio_utbm.launch, deleted from the repository in commit f1fa369: packets of the left
+       HDL-32E to point clouds. ROS Noetic has this converter only as a nodelet. -->
+  <node if="$(arg utbm)" pkg="nodelet" type="nodelet" name="cloud_node"
+        args="standalone velodyne_pointcloud/TransformNodelet">
+    <remap from="velodyne_packets" to="/hdl32e_left/velodyne_packets" />
+    <param name="calibration" value="$(find velodyne_pointcloud)/params/32db.yaml" />
+    <param name="min_range" value="0.4" />
+    <param name="max_range" value="130.0" />
+    <param name="view_direction" value="3.1415926" />
+    <param name="view_width" value="5.4769" />
+  </node>
+
+  <!-- As in SC-PGO/launch/loop_closure.launch. -->
+  <group if="$(arg loop)">
+    <param name="keyframe_meter_gap" type="double" value="0.5" />
+    <param name="sc_dist_thres" type="double" value="0.3" />
+    <param name="sc_max_radius" type="double" value="80.0" />
+    <param name="mapviz_filter_size" type="double" value="0.05" />
+    <param name="save_directory" type="string" value="$(env HOME)/loop/" />
+    <node pkg="aloam_velodyne" type="alaserPGO" name="alaserPGO" output="screen">
+      <remap from="/aft_mapped_to_init" to="/Odometry_after_opt" />
+      <remap from="/velodyne_cloud_registered_local" to="/loop_map" />
+      <remap from="/cloud_for_scancontext" to="/cloud_registered_lidar" />
+    </node>
+  </group>
+</launch>
